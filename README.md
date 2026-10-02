@@ -13,4 +13,4 @@ The project will be organized into frontend, backend, database, and documentatio
 
 Project Goal
 
-Build and demonstrate the core HR Cabs workflow from customer registration/login to vehicle browsing, booking, operations processing, driver assignment and ride-status updates.
+Build and demonstrate the core HR Cabs workflow from customer registration/login to vehicle browsing, booking, operations processing, driver assignment and ride-status updates. 
