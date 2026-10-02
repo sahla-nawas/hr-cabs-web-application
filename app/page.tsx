@@ -88,7 +88,7 @@ export default function Home() {
       id: 6,
       name: "Toyota Hiace Super GL",
       type: "Van",
-      year: 2000,
+      year: 2026,
       selfDrivePrice: 0,
       withDriverPrice: "Rs. 90 / km (Driver + Fuel)",
       color: "White",
