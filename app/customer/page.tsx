@@ -1,782 +1,349 @@
+import Image from "next/image";
+import Link from "next/link";
+import CustomerHeroSlider from "./CustomerHeroSlider";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import type { Vehicle } from "@prisma/client";
 
-"use client";
+function getVehicleImage(vehicle: Vehicle) {
+  const vehicleDescription = `${vehicle.name} ${vehicle.type}`.toLowerCase();
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+  if (vehicleDescription.includes("hiace")) {
+    return {
+      src: "/vehicles/toyota-hiace-super-gl.jpg",
+      alt: `Toyota HiAce similar to ${vehicle.name}`,
+    };
+  }
 
-type Vehicle = {
-  id: number;
-  name: string;
-  type: string;
-  year: number;
-  selfDrivePrice: number;
-  withDriverPrice: string;
-  color: string;
-  status: string;
-  includedKm?: number;
-  extraKmPrice?: number;
-  image: string;
-};
+  if (vehicleDescription.includes("every")) {
+    return {
+      src: "/vehicles/suzuki-every-white.jpg",
+      alt: `Suzuki Every similar to ${vehicle.name}`,
+    };
+  }
 
-export default function Home() {
-  const router = useRouter();
+  if (vehicleDescription.includes("wagonr") || vehicleDescription.includes("wagon r")) {
+    const colour = vehicle.colour.toLowerCase();
+    const image =
+      colour === "blue"
+        ? "/vehicles/wagonr-blue.jpg"
+        : colour === "white"
+          ? "/vehicles/wagonr-white.jpg"
+          : colour === "purple"
+            ? "/vehicles/wagonr-purple.jpg"
+            : colour === "black"
+              ? "/vehicles/wagonr-black.jpg"
+              : "/vehicles/wagonr-pexels.jpg";
 
-  // Search and filter states
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("Available");
+    return {
+      src: image,
+      alt: `Suzuki Wagon R similar to ${vehicle.name}`,
+    };
+  }
 
-  // Search button
-  const [searchText, setSearchText] = useState("");
-
-  // Pass selected vehicle ID to booking module
-  const handleBookVehicle = (vehicleId: number) => {
-    router.push(`/customer/booking?vehicleId=${vehicleId}`);
+  return {
+    src: "/vehicles/parking-row-pexels.jpg",
+    alt: "HR Cabs vehicles",
   };
+}
 
-  // Search button action
-  const handleSearch = () => {
-    setSearchText(search.trim());
-  };
+export default async function CustomerPage() {
+  const session = await getSession();
 
-  // Clear button action
-  const handleClear = () => {
-    setSearch("");
-    setSearchText("");
-    setTypeFilter("All");
-    setStatusFilter("Available");
-  };
+  if (!session) {
+    redirect("/login");
+  }
 
-  const vehicles: Vehicle[] = [
-    {
-      id: 1,
-      name: "Suzuki WagonR 44s FZ",
-      type: "Car",
-      year: 2015,
-      selfDrivePrice: 8000,
-      withDriverPrice: "Price depends on distance + fuel",
-      color: "Blue",
-      status: "Available",
-      includedKm: 300,
-      extraKmPrice: 30,
-      image: "/vehicles/wagonr-blue.jpg",
+  const user = await prisma.user.findUnique({
+    where: {
+      id: session.userId,
     },
-    {
-      id: 2,
-      name: "Suzuki WagonR 44s FZ",
-      type: "Car",
-      year: 2015,
-      selfDrivePrice: 8000,
-      withDriverPrice: "Price depends on distance + fuel",
-      color: "Purple",
-      status: "Available",
-      includedKm: 300,
-      extraKmPrice: 30,
-      image: "/vehicles/wagonr-purple.jpg",
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
     },
-    {
-      id: 3,
-      name: "Suzuki WagonR 44s Stingray J Style",
-      type: "Car",
-      year: 2016,
-      selfDrivePrice: 8000,
-      withDriverPrice: "Price depends on distance + fuel",
-      color: "White",
-      status: "Available",
-      includedKm: 300,
-      extraKmPrice: 30,
-      image: "/vehicles/wagonr-white.jpg",
-    },
-    {
-      id: 4,
-      name: "Suzuki WagonR 44s FZ",
-      type: "Car",
-      year: 2018,
-      selfDrivePrice: 8000,
-      withDriverPrice: "Price depends on distance + fuel",
-      color: "Black",
-      status: "Available",
-      includedKm: 300,
-      extraKmPrice: 30,
-      image: "/vehicles/wagonr-black.jpg",
-    },
-    {
-      id: 5,
-      name: "Suzuki Every DA17",
-      type: "Van",
-      year: 2018,
-      selfDrivePrice: 8000,
-      withDriverPrice: "Price depends on distance + fuel",
-      color: "White",
-      status: "Available",
-      includedKm: 300,
-      extraKmPrice: 30,
-      image: "/vehicles/suzuki-every-white.jpg",
-    },
-    {
-      id: 6,
-      name: "Toyota Hiace Super GL",
-      type: "Van",
-      year: 2000,
-      selfDrivePrice: 0,
-      withDriverPrice: "Rs. 90 / km (Driver + Fuel)",
-      color: "White",
-      status: "Available",
-      image: "/vehicles/toyota-hiace-super-gl.jpg",
-    },
-  ];
+  });
 
-  // Filter vehicles
-  const filteredVehicles = vehicles.filter((vehicle) => {
-    const matchesSearch = vehicle.name
-      .toLowerCase()
-      .includes(searchText.toLowerCase());
+  if (!user) {
+    redirect("/login");
+  }
 
-    const matchesType =
-      typeFilter === "All" ||
-      vehicle.type === typeFilter;
-
-    const matchesStatus =
-      statusFilter === "All" ||
-      vehicle.status === statusFilter;
-
-    return (
-      matchesSearch &&
-      matchesType &&
-      matchesStatus
-    );
+  const vehicles = await prisma.vehicle.findMany({
+    where: {
+      status: "Available",
+    },
+    orderBy: {
+      name: "asc",
+    },
   });
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        backgroundColor: "#f7f7f7",
-        fontFamily: "Arial, sans-serif",
-      }}
-    >
-      {/* NAVBAR */}
+    <main className="min-h-screen bg-[#fffdf6] text-[#172522]">
+      <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 lg:px-10">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e7e9e3] pb-4">
+          <Link
+            href="/"
+            aria-label="HR Cabs home"
+            className="inline-flex items-center gap-3"
+          >
+            <span className="grid size-11 place-items-center rounded-xl border-2 border-[#172522] text-sm font-black tracking-[0.12em]">
+              HR
+            </span>
+            <span className="text-xl font-black tracking-[0.08em]">CABS</span>
+          </Link>
 
-      <nav
-        style={{
-          backgroundColor: "#ffffff",
-          borderBottom: "1px solid #e1e1e1",
-          padding: "15px 20px",
-        }}
-      >
-        <div
-          style={{
-            maxWidth: "1200px",
-            margin: "0 auto",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
+          <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-5">
+            <a
+              href="#vehicles"
+              aria-current="page"
+              className="border-b-2 border-[#a35a1a] px-3 py-2 text-sm font-bold text-[#71370e]"
+            >
+              Vehicles
+            </a>
+            <Link
+              href="/customer/bookings"
+              className="px-3 py-2 text-sm font-semibold text-[#64716c] transition hover:text-[#172522]"
+            >
+              My bookings
+            </Link>
+            <a
+              href="mailto:support@hrcabs.lk"
+              className="hidden px-3 py-2 text-sm font-semibold text-[#64716c] transition hover:text-[#172522] sm:inline-block"
+            >
+              Support
+            </a>
+          </nav>
+
+          <Link
+            href="/customer/account"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#cfd2c8] bg-white px-3 py-2 text-sm font-bold transition hover:border-[#a35a1a]"
+          >
+            <span className="grid size-7 place-items-center rounded-full bg-[#172522] text-xs text-white">
+              {user.name.charAt(0).toUpperCase()}
+            </span>
+            <span className="hidden sm:inline">{user.name}</span>
+          </Link>
+        </header>
+
+        <CustomerHeroSlider />
+
+        <section
+          aria-label="Trip details"
+          className="relative z-10 mx-auto -mt-5 grid max-w-[1220px] gap-px overflow-hidden rounded-2xl border border-[#e7e9e3] bg-[#e7e9e3] shadow-[0_12px_35px_rgba(23,37,34,0.08)] sm:grid-cols-2 lg:grid-cols-[1.15fr_1fr_1fr_auto]"
         >
-          <div
-            style={{
-              fontSize: "22px",
-              fontWeight: "bold",
-              color: "#f97316",
-            }}
+          <label className="flex min-h-[76px] flex-col justify-center bg-white px-5 py-3">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8a4a16]">
+              Pickup location
+            </span>
+            <input
+              aria-label="Pickup location"
+              placeholder="Where are you going?"
+              className="mt-1 w-full bg-transparent text-sm font-semibold text-[#172522] outline-none placeholder:font-normal placeholder:text-[#89928c]"
+            />
+          </label>
+          <label className="flex min-h-[76px] flex-col justify-center bg-white px-5 py-3">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8a4a16]">
+              Pick-up date
+            </span>
+            <input
+              aria-label="Pick-up date"
+              type="date"
+              className="mt-1 w-full bg-transparent text-sm font-semibold text-[#172522] outline-none"
+            />
+          </label>
+          <label className="flex min-h-[76px] flex-col justify-center bg-white px-5 py-3">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8a4a16]">
+              Return date
+            </span>
+            <input
+              aria-label="Return date"
+              type="date"
+              className="mt-1 w-full bg-transparent text-sm font-semibold text-[#172522] outline-none"
+            />
+          </label>
+          <a
+            href="#vehicles"
+            className="flex min-h-[60px] items-center justify-center gap-3 bg-[#172522] px-7 text-sm font-bold text-white transition hover:bg-[#2d423b] sm:col-span-2 lg:col-span-1"
           >
-            HR CABS
-          </div>
+            Find a ride <span aria-hidden="true" className="text-[#f5bf3e]">&rarr;</span>
+          </a>
+        </section>
 
-          <div
-            style={{
-              fontSize: "14px",
-              color: "#555",
-            }}
-          >
-            Customer
-          </div>
-        </div>
-      </nav>
-
-      <main
-        style={{
-          maxWidth: "1200px",
-          margin: "0 auto",
-          padding: "30px 20px 50px",
-        }}
-      >
-        {/* HEADER */}
-
-        <div
-          style={{
-            backgroundColor: "white",
-            padding: "25px",
-            borderRadius: "10px",
-            marginBottom: "25px",
-            border: "1px solid #e1e1e1",
-          }}
-        >
-          <h1
-            style={{
-              margin: "0 0 8px 0",
-              fontSize: "30px",
-              color: "#222",
-            }}
-          >
-            HR CABS
-          </h1>
-
-          <p
-            style={{
-              margin: 0,
-              color: "#666",
-              fontSize: "15px",
-            }}
-          >
-            SAFE. RELIABLE. ON TIME.
-          </p>
-
-          <p
-            style={{
-              marginTop: "12px",
-              marginBottom: 0,
-              color: "#777",
-              fontSize: "14px",
-            }}
-          >
-            Customer Vehicle Management
-          </p>
-        </div>
-
-        {/* AVAILABLE VEHICLES */}
-
-        <div
-          style={{
-            backgroundColor: "white",
-            padding: "25px",
-            borderRadius: "10px",
-            marginBottom: "25px",
-            border: "1px solid #e1e1e1",
-          }}
-        >
-          <h2
-            style={{
-              margin: "0 0 8px 0",
-              fontSize: "22px",
-              color: "#222",
-            }}
-          >
-            Available Vehicles
-          </h2>
-
-          <p
-            style={{
-              margin: 0,
-              color: "#777",
-              fontSize: "14px",
-            }}
-          >
-            Search and filter vehicles before making a booking.
-          </p>
-        </div>
-
-        {/* SEARCH AND FILTER */}
-
-        <div
-          style={{
-            backgroundColor: "white",
-            padding: "20px",
-            borderRadius: "10px",
-            marginBottom: "20px",
-            border: "1px solid #e1e1e1",
-          }}
-        >
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "2fr 1fr 1fr auto auto",
-              gap: "15px",
-              alignItems: "end",
-            }}
-          >
-            {/* SEARCH */}
-
+        <section id="vehicles" className="scroll-mt-8 pb-12 pt-12">
+          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <label
-                style={{
-                  display: "block",
-                  marginBottom: "7px",
-                  fontSize: "14px",
-                  fontWeight: "bold",
-                  color: "#333",
-                }}
-              >
-                Search Vehicle
-              </label>
-
-              <input
-                type="text"
-                placeholder="Search by vehicle name..."
-                value={search}
-                onChange={(e) =>
-                  setSearch(e.target.value)
-                }
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    handleSearch();
-                  }
-                }}
-                style={{
-                  width: "100%",
-                  padding: "10px",
-                  border: "1px solid #ccc",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  boxSizing: "border-box",
-                }}
-              />
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8a4a16]">
+                Hand-picked for you
+              </p>
+              <h2 className="mt-2 text-3xl font-black tracking-[-0.05em] sm:text-4xl">
+                Explore our vehicles
+              </h2>
+              <p className="mt-2 text-sm text-[#64716c]">
+                Choose a ride that fits your journey.
+              </p>
             </div>
 
-            {/* TYPE FILTER */}
-
-            <div>
-              <label
-                style={{
-                  display: "block",
-                  marginBottom: "7px",
-                  fontSize: "14px",
-                  fontWeight: "bold",
-                  color: "#333",
-                }}
-              >
-                Vehicle Type
-              </label>
-
-              <select
-                value={typeFilter}
-                onChange={(e) =>
-                  setTypeFilter(e.target.value)
-                }
-                style={{
-                  width: "100%",
-                  padding: "10px",
-                  border: "1px solid #ccc",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  backgroundColor: "white",
-                }}
-              >
-                <option value="All">
-                  All Types
-                </option>
-
-                <option value="Car">
-                  Car
-                </option>
-
-                <option value="Van">
-                  Van
-                </option>
-              </select>
-            </div>
-
-            {/* AVAILABILITY FILTER */}
-
-            <div>
-              <label
-                style={{
-                  display: "block",
-                  marginBottom: "7px",
-                  fontSize: "14px",
-                  fontWeight: "bold",
-                  color: "#333",
-                }}
-              >
-                Availability
-              </label>
-
-              <select
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value)
-                }
-                style={{
-                  width: "100%",
-                  padding: "10px",
-                  border: "1px solid #ccc",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  backgroundColor: "white",
-                }}
-              >
-                <option value="Available">
-                  Available
-                </option>
-
-                <option value="All">
-                  All Vehicles
-                </option>
-
-                <option value="Booked">
-                  Booked
-                </option>
-              </select>
-            </div>
-
-            {/* SEARCH BUTTON */}
-
-            <button
-              onClick={handleSearch}
-              style={{
-                padding: "10px 18px",
-                backgroundColor: "#f97316",
-                color: "white",
-                border: "1px solid #f97316",
-                borderRadius: "6px",
-                cursor: "pointer",
-                fontSize: "14px",
-                fontWeight: "600",
-                whiteSpace: "nowrap",
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.backgroundColor =
-                  "#ea580c";
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.backgroundColor =
-                  "#f97316";
-              }}
+            <a
+              href="#vehicles"
+              className="inline-flex w-fit items-center gap-2 border-b border-[#a35a1a] pb-1 text-sm font-bold text-[#71370e] transition hover:text-[#a35a1a]"
             >
-              🔍 Search
-            </button>
-
-            {/* CLEAR BUTTON */}
-
-            <button
-              onClick={handleClear}
-              style={{
-                padding: "10px 18px",
-                backgroundColor: "#666",
-                color: "white",
-                border: "1px solid #666",
-                borderRadius: "6px",
-                cursor: "pointer",
-                fontSize: "14px",
-                fontWeight: "600",
-                whiteSpace: "nowrap",
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.backgroundColor =
-                  "#444";
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.backgroundColor =
-                  "#666";
-              }}
-            >
-              Clear
-            </button>
+              View all vehicles <span aria-hidden="true">&rarr;</span>
+            </a>
           </div>
-        </div>
 
-        {/* VEHICLE COUNT */}
-
-        <div
-          style={{
-            marginBottom: "18px",
-            color: "#555",
-            fontSize: "14px",
-          }}
-        >
-          Vehicles Found:{" "}
-          <strong>
-            {filteredVehicles.length}
-          </strong>
-        </div>
-
-        {/* NO RESULTS */}
-
-        {filteredVehicles.length === 0 && (
-          <div
-            style={{
-              backgroundColor: "white",
-              padding: "30px",
-              textAlign: "center",
-              borderRadius: "10px",
-              border: "1px solid #e1e1e1",
-              color: "#777",
-              marginBottom: "20px",
-            }}
-          >
-            No vehicles found.
+          <div className="mb-6 flex flex-wrap gap-2" aria-label="Vehicle categories">
+            {["All vehicles", "Compact", "Family", "Vans", "With driver"].map(
+              (category, index) => (
+                <span
+                  key={category}
+                  className={`rounded-full border px-4 py-2 text-xs font-bold ${
+                    index === 0
+                      ? "border-[#172522] bg-[#172522] text-white"
+                      : "border-[#d9d4c5] bg-[#fffdf9] text-[#54615d]"
+                  }`}
+                >
+                  {category}
+                </span>
+              ),
+            )}
           </div>
-        )}
 
-        {/* VEHICLE CARDS */}
+          {vehicles.length > 0 ? (
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              {vehicles.map((vehicle) => {
+                const image = getVehicleImage(vehicle);
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns:
-              "repeat(auto-fit, minmax(280px, 1fr))",
-            gap: "20px",
-          }}
-        >
-          {filteredVehicles.map((vehicle) => (
-            <div
-              key={vehicle.id}
-              style={{
-                backgroundColor: "white",
-                border: "1px solid #ddd",
-                borderRadius: "10px",
-                overflow: "hidden",
-                boxShadow:
-                  "0 2px 6px rgba(0,0,0,0.06)",
-              }}
-            >
-              {/* VEHICLE IMAGE */}
-
-              <div
-                style={{
-                  width: "100%",
-                  height: "200px",
-                  backgroundColor: "#eee",
-                }}
-              >
-                <img
-                  src={vehicle.image}
-                  alt={vehicle.name}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
-                />
-              </div>
-
-              {/* VEHICLE DETAILS */}
-
-              <div
-                style={{
-                  padding: "18px",
-                }}
-              >
-                <h2
-                  style={{
-                    margin: "0 0 8px 0",
-                    fontSize: "19px",
-                    color: "#222",
-                  }}
-                >
-                  {vehicle.name}
-                </h2>
-
-                <p
-                  style={{
-                    margin: "4px 0",
-                    color: "#555",
-                    fontSize: "14px",
-                  }}
-                >
-                  <strong>
-                    Vehicle ID:
-                  </strong>{" "}
-                  {vehicle.id}
-                </p>
-
-                <p
-                  style={{
-                    margin: "4px 0",
-                    color: "#555",
-                    fontSize: "14px",
-                  }}
-                >
-                  <strong>Type:</strong>{" "}
-                  {vehicle.type}
-                </p>
-
-                <p
-                  style={{
-                    margin: "4px 0",
-                    color: "#555",
-                    fontSize: "14px",
-                  }}
-                >
-                  <strong>Year:</strong>{" "}
-                  {vehicle.year}
-                </p>
-
-                <p
-                  style={{
-                    margin: "4px 0",
-                    color: "#555",
-                    fontSize: "14px",
-                  }}
-                >
-                  <strong>Colour:</strong>{" "}
-                  {vehicle.color}
-                </p>
-
-                <p
-                  style={{
-                    margin: "4px 0",
-                    color: "#555",
-                    fontSize: "14px",
-                  }}
-                >
-                  <strong>Status:</strong>{" "}
-                  <span
-                    style={{
-                      color:
-                        vehicle.status ===
-                        "Available"
-                          ? "#16a34a"
-                          : "#dc2626",
-                      fontWeight: "bold",
-                    }}
+                return (
+                  <article
+                    key={vehicle.id}
+                    className="group overflow-hidden rounded-2xl border border-[#e7e1d6] bg-white transition duration-200 hover:-translate-y-1 hover:border-[#d7b56d] hover:shadow-[0_16px_38px_rgba(23,37,34,0.10)]"
                   >
-                    {vehicle.status}
-                  </span>
-                </p>
+                    <div className="relative h-52 overflow-hidden bg-[#f1eee8]">
+                      <Image
+                        src={image.src}
+                        alt={image.alt}
+                        fill
+                        loading={image.src === "/vehicles/wagonr-black.jpg" ? "eager" : "lazy"}
+                        sizes="(max-width: 639px) 100vw, (max-width: 1279px) 50vw, 25vw"
+                        className="object-cover transition duration-500 group-hover:scale-[1.03]"
+                      />
+                      <span className="absolute left-3 top-3 rounded-full bg-[#fffdf6] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#46544f]">
+                        {vehicle.year} · {vehicle.colour}
+                      </span>
+                      <span
+                        aria-label="Available"
+                        className="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-[#4d8b5e] ring-4 ring-white/80"
+                      />
+                    </div>
 
-                <hr
-                  style={{
-                    border: "none",
-                    borderTop:
-                      "1px solid #eee",
-                    margin: "14px 0",
-                  }}
-                />
-
-                {/* SELF DRIVE */}
-
-                <p
-                  style={{
-                    margin: "6px 0",
-                    fontSize: "14px",
-                    color: "#333",
-                  }}
-                >
-                  <strong>
-                    Self Drive:
-                  </strong>{" "}
-                  {vehicle.selfDrivePrice === 0
-                    ? "Not Available"
-                    : `Rs. ${vehicle.selfDrivePrice.toLocaleString()}/day`}
-                </p>
-
-                {/* DRIVER + FUEL */}
-
-                <p
-                  style={{
-                    margin: "6px 0",
-                    fontSize: "14px",
-                    color: "#333",
-                  }}
-                >
-                  <strong>
-                    Driver + Fuel:
-                  </strong>{" "}
-                  {vehicle.withDriverPrice}
-                </p>
-
-                {/* INCLUDED KM */}
-
-                {vehicle.selfDrivePrice > 0 &&
-                  vehicle.includedKm &&
-                  vehicle.extraKmPrice && (
-                    <>
-                      <p
-                        style={{
-                          margin: "6px 0",
-                          fontSize: "14px",
-                          color: "#333",
-                        }}
-                      >
-                        <strong>
-                          Included Distance:
-                        </strong>{" "}
-                        {vehicle.includedKm}{" "}
-                        km/day
-                      </p>
-
-                      <p
-                        style={{
-                          margin: "6px 0",
-                          fontSize: "14px",
-                          color: "#333",
-                        }}
-                      >
-                        <strong>
-                          Extra Distance:
-                        </strong>{" "}
-                        Rs.{" "}
-                        {vehicle.extraKmPrice}
-                        /km
-                      </p>
-                    </>
-                  )}
-
-                {/* BOOK VEHICLE */}
-
-                <button
-                  onClick={() =>
-                    handleBookVehicle(
-                      vehicle.id
-                    )
-                  }
-                  disabled={
-                    vehicle.status !==
-                    "Available"
-                  }
-                  style={{
-                    width: "100%",
-                    marginTop: "18px",
-                    padding: "11px",
-                    backgroundColor:
-                      vehicle.status ===
-                      "Available"
-                        ? "#f97316"
-                        : "#999",
-                    color: "white",
-                    border:
-                      vehicle.status ===
-                      "Available"
-                        ? "1px solid #f97316"
-                        : "1px solid #999",
-                    borderRadius: "6px",
-                    cursor:
-                      vehicle.status ===
-                      "Available"
-                        ? "pointer"
-                        : "not-allowed",
-                    fontSize: "14px",
-                    fontWeight: "600",
-                  }}
-                  onMouseOver={(e) => {
-                    if (
-                      vehicle.status ===
-                      "Available"
-                    ) {
-                      e.currentTarget.style.backgroundColor =
-                        "#ea580c";
-                    }
-                  }}
-                  onMouseOut={(e) => {
-                    if (
-                      vehicle.status ===
-                      "Available"
-                    ) {
-                      e.currentTarget.style.backgroundColor =
-                        "#f97316";
-                    }
-                  }}
-                >
-                  Book Vehicle
-                </button>
-              </div>
+                    <div className="p-4">
+                      <p className="text-lg font-black tracking-[-0.02em]">{vehicle.name}</p>
+                      <p className="mt-1 text-xs font-medium text-[#748078]">{vehicle.type}</p>
+                      <div className="mt-4 flex items-end justify-between border-t border-[#eeeae2] pt-4">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#87918b]">
+                            Self-drive · {vehicle.includedDistance} km included
+                          </p>
+                          <p className="mt-1 text-base font-black text-[#172522]">
+                            {vehicle.selfDrivePrice === 0
+                              ? "Driver service"
+                              : `${new Intl.NumberFormat("en-LK", {
+                                  style: "currency",
+                                  currency: "LKR",
+                                  maximumFractionDigits: 0,
+                                }).format(vehicle.selfDrivePrice)} / day`}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/customer/booking?vehicleId=${vehicle.id}`}
+                          aria-label={`Book ${vehicle.name}`}
+                          className="grid size-10 place-items-center rounded-xl border border-[#d9d4c5] text-lg transition group-hover:border-[#172522] group-hover:bg-[#172522] group-hover:text-white"
+                        >
+                          &rarr;
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
-          ))}
-        </div>
-      </main>
-    </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[#d9d4c5] bg-white px-6 py-12 text-center">
+              <h3 className="text-lg font-bold">No vehicles available right now</h3>
+              <p className="mt-2 text-sm text-[#64716c]">
+                Please check back soon for available rides.
+              </p>
+            </div>
+          )}
+        </section>
+
+        <footer className="mt-4 overflow-hidden rounded-3xl bg-[#172522] text-[#fffdf6]">
+          <div className="grid gap-10 px-6 py-9 sm:px-9 lg:grid-cols-[1.4fr_0.8fr_0.8fr] lg:px-12 lg:py-11">
+            <div>
+              <Link
+                href="/"
+                aria-label="HR Cabs home"
+                className="inline-flex items-center gap-3"
+              >
+                <span className="grid size-10 place-items-center rounded-xl border-2 border-[#f5bf3e] text-xs font-black tracking-[0.12em] text-[#f5bf3e]">
+                  HR
+                </span>
+                <span className="text-lg font-black tracking-[0.08em]">CABS</span>
+              </Link>
+              <p className="mt-4 max-w-sm text-sm leading-6 text-[#d4ddd8]">
+                A fleet for every plan. Find a comfortable ride for your next
+                journey with HR Cabs.
+              </p>
+            </div>
+
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#f5bf3e]">
+                Explore
+              </h2>
+              <ul className="mt-4 space-y-3 text-sm text-[#e5eae7]">
+                <li>
+                  <a className="transition hover:text-[#f5bf3e]" href="#vehicles">
+                    Browse vehicles
+                  </a>
+                </li>
+                <li>
+                  <Link className="transition hover:text-[#f5bf3e]" href="/login">
+                    My bookings
+                  </Link>
+                </li>
+                <li>
+                  <Link className="transition hover:text-[#f5bf3e]" href="/login">
+                    My account
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#f5bf3e]">
+                Need help?
+              </h2>
+              <p className="mt-4 text-sm leading-6 text-[#d4ddd8]">
+                Questions about your ride? Get in touch with our support team.
+              </p>
+              <a
+                className="mt-3 inline-flex rounded-full border border-white/25 px-4 py-2 text-sm font-semibold text-white transition hover:border-[#f5bf3e] hover:text-[#f5bf3e]"
+                href="mailto:support@hrcabs.lk"
+              >
+                support@hrcabs.lk
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-white/15 px-6 py-4 text-xs text-[#c5d0ca] sm:flex-row sm:items-center sm:justify-between sm:px-9 lg:px-12">
+            <p>&copy; {new Date().getFullYear()} HR Cabs. All rights reserved.</p>
+            <p>Availability and pricing are based on our current fleet.</p>
+          </div>
+        </footer>
+      </div>
+    </main>
   );
 }
-

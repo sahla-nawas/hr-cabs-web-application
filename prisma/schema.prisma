@@ -13,4 +13,51 @@ model User {
   email    String @unique
   password String
   role     String
+
+  bookings Booking[]
+}
+
+
+model Vehicle {
+  id                Int       @id @default(autoincrement())
+  name              String
+  type              String
+  year              Int
+  colour            String
+  status            String
+  selfDrivePrice    Float
+  withDriverPrice   Float     @default(0)
+  depositAmount      Float @default(0)
+  includedDistance  Int
+  extraDistancePrice Float
+  bookings          Booking[]
+}
+
+
+model Booking {
+  id               Int      @id @default(autoincrement())
+  userId           Int
+  vehicleId        Int
+
+  rentalType       String
+  rentalMode       String
+
+  pickupDate       DateTime
+  returnDate       DateTime
+  pickupTime       String
+
+  pickupLocation   String
+  dropoffLocation  String
+  specialRequest   String?
+
+  numberOfDays     Int
+  baseAmount       Float
+  deposit          Float
+  totalAmount      Float
+
+  status           String   @default("Pending")
+  createdAt        DateTime @default(now())
+
+  user             User     @relation(fields: [userId], references: [id])
+  vehicle          Vehicle  @relation(fields: [vehicleId], references: [id])
 }
