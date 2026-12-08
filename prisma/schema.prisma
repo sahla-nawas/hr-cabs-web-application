@@ -8,56 +8,145 @@ datasource db {
 }
 
 model User {
-  id       Int    @id @default(autoincrement())
-  name     String
-  email    String @unique
-  password String
-  role     String
+  id            Int     @id @default(autoincrement())
+  name          String
+  email         String  @unique
+  password      String
+  role          String
+  accountStatus String  @default("ACTIVE")
+  phone         String?
 
-  bookings Booking[]
+  bookings              Booking[]
+  assignedBookings      Booking[]            @relation("BookingDriver")
+  supportTickets        SupportTicket[]
+  createdNotifications  Notification[]       @relation("NotificationCreator")
+  auditLogs             AuditLog[]           @relation("AuditActor")
+  confirmedDemoPayments BookingDemoPayment[] @relation("DemoPaymentConfirmer")
 }
-
 
 model Vehicle {
-  id                Int       @id @default(autoincrement())
-  name              String
-  type              String
-  year              Int
-  colour            String
-  status            String
-  selfDrivePrice    Float
-  withDriverPrice   Float     @default(0)
-  depositAmount      Float @default(0)
-  includedDistance  Int
+  id                 Int       @id @default(autoincrement())
+  name               String
+  type               String
+  year               Int
+  colour             String
+  status             String
+  selfDrivePrice     Float
+  withDriverPrice    Float     @default(0)
+  depositAmount      Float     @default(0)
+  includedDistance   Int
   extraDistancePrice Float
-  bookings          Booking[]
+  bookings           Booking[]
 }
 
-
 model Booking {
-  id               Int      @id @default(autoincrement())
-  userId           Int
-  vehicleId        Int
+  id        Int  @id @default(autoincrement())
+  userId    Int
+  vehicleId Int
+  driverId  Int?
 
-  rentalType       String
-  rentalMode       String
+  rentalType String
+  rentalMode String
 
-  pickupDate       DateTime
-  returnDate       DateTime
-  pickupTime       String
+  pickupDate DateTime
+  returnDate DateTime
+  pickupTime String
 
-  pickupLocation   String
-  dropoffLocation  String
-  specialRequest   String?
+  pickupLocation  String
+  dropoffLocation String
+  specialRequest  String?
 
-  numberOfDays     Int
-  baseAmount       Float
-  deposit          Float
-  totalAmount      Float
+  numberOfDays Int
+  baseAmount   Float
+  deposit      Float
+  totalAmount  Float
 
-  status           String   @default("Pending")
-  createdAt        DateTime @default(now())
+  status    String   @default("Pending")
+  createdAt DateTime @default(now())
 
-  user             User     @relation(fields: [userId], references: [id])
-  vehicle          Vehicle  @relation(fields: [vehicleId], references: [id])
+  user           User                @relation(fields: [userId], references: [id])
+  vehicle        Vehicle             @relation(fields: [vehicleId], references: [id])
+  assignedDriver User?               @relation("BookingDriver", fields: [driverId], references: [id], onDelete: SetNull)
+  demoPayment    BookingDemoPayment?
+  location       BookingLocation?
+
+  @@index([driverId])
+}
+
+model BookingLocation {
+  bookingId          Int       @id
+  latitude           Float
+  longitude          Float
+  accuracy           Float?
+  updatedAt          DateTime  @updatedAt
+  etaSeconds         Int?
+  etaDistanceMeters  Int?
+  etaPolyline        String?   @db.Text
+  etaUpdatedAt       DateTime?
+  etaOriginLatitude  Float?
+  etaOriginLongitude Float?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model BookingDemoPayment {
+  id            Int       @id @default(autoincrement())
+  bookingId     Int       @unique
+  amount        Decimal   @db.Decimal(18, 2)
+  currency      String    @db.Char(3)
+  status        String    @default("PENDING")
+  createdAt     DateTime  @default(now())
+  confirmedAt   DateTime?
+  confirmedById Int?
+
+  booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  confirmedBy User?   @relation("DemoPaymentConfirmer", fields: [confirmedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model SupportTicket {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  subject     String
+  category    String
+  bookingId   Int?
+  description String   @db.Text
+  status      String   @default("Pending")
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  title       String
+  body        String   @db.Text
+  audience    String   @default("ALL")
+  status      String   @default("PUBLISHED")
+  createdById Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User @relation("NotificationCreator", fields: [createdById], references: [id])
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  actorUserId Int
+  action      String
+  entityType  String
+  entityId    String?
+  details     String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  actor User @relation("AuditActor", fields: [actorUserId], references: [id])
+
+  @@index([createdAt])
 }
