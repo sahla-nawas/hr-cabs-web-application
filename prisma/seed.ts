@@ -11,6 +11,7 @@ async function main() {
     { name: "Operations", email: "ops@hrcabs.test", role: "OPERATIONS" },
     { name: "Driver One", email: "driver@hrcabs.test", role: "DRIVER" },
     { name: "Customer One", email: "customer@hrcabs.test", role: "CUSTOMER" },
+    { name: "Customer Support", email: "support@hrcabs.test", role: "CUSTOMER_SUPPORT" },
   ] as const;
 
   for (const u of users) {
