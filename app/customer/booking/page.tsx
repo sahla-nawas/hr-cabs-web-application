@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 
@@ -12,11 +12,13 @@ type Vehicle = {
   colour: string;
   status: string;
   selfDrivePrice: number;
+  withDriverPrice: number;
+  depositAmount: number;
   includedDistance: number;
   extraDistancePrice: number;
 };
 
-export default function BookingPage() {
+function BookingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -96,13 +98,13 @@ console.log("Booking vehicleId:", vehicleId);
 
   const numberOfDays = calculateDays();
 
-  const baseAmount = vehicle
-    ? vehicle.selfDrivePrice * numberOfDays
+  const dailyRate = vehicle
+    ? rentalType === "With Driver"
+      ? vehicle.withDriverPrice
+      : vehicle.selfDrivePrice
     : 0;
-
-  const deposit = vehicle
-    ? vehicle.selfDrivePrice
-    : 0;
+  const baseAmount = dailyRate * numberOfDays;
+  const deposit = vehicle?.depositAmount ?? 0;
 
   const totalAmount = baseAmount + deposit;
 
@@ -144,10 +146,6 @@ console.log("Booking vehicleId:", vehicleId);
           pickupLocation,
           dropoffLocation,
           specialRequest,
-          numberOfDays,
-          baseAmount,
-          deposit,
-          totalAmount,
         }),
       });
 
@@ -160,7 +158,12 @@ console.log("Booking vehicleId:", vehicleId);
         return;
       }
 
-      router.push("/customer/bookings");
+      if (!Number.isInteger(data.booking?.id) || data.booking.id < 1) {
+        setMessage("Booking created, but its payment page could not be opened. Check My Bookings to continue.");
+        return;
+      }
+
+      router.push(`/customer/payment/${data.booking.id}`);
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -415,8 +418,8 @@ console.log("Booking vehicleId:", vehicleId);
                 className="w-full rounded-xl bg-[#172522] px-5 py-4 text-sm font-semibold text-white transition hover:bg-[#263b36] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting
-                  ? "Creating booking..."
-                  : "Confirm booking"}
+                  ? "Preparing payment..."
+                  : "Continue to payment"}
               </button>
             </div>
           </form>
@@ -441,7 +444,7 @@ console.log("Booking vehicleId:", vehicleId);
                 </span>
 
                 <span className="font-medium text-slate-800">
-                  LKR {vehicle.selfDrivePrice.toLocaleString()}
+                  LKR {dailyRate.toLocaleString()}
                 </span>
               </div>
 
@@ -475,6 +478,20 @@ console.log("Booking vehicleId:", vehicleId);
                 </span>
               </div>
 
+              <div className="flex justify-between text-sm">
+                <span className="text-slate-500">Included distance</span>
+                <span className="font-medium text-slate-800">
+                  {vehicle.includedDistance.toLocaleString()} km
+                </span>
+              </div>
+
+              <div className="flex justify-between text-sm">
+                <span className="text-slate-500">Extra distance</span>
+                <span className="font-medium text-slate-800">
+                  LKR {vehicle.extraDistancePrice.toLocaleString()} / km
+                </span>
+              </div>
+
               <div className="flex justify-between border-t border-slate-100 pt-4">
                 <span className="font-semibold text-[#172522]">
                   Total
@@ -489,5 +506,19 @@ console.log("Booking vehicleId:", vehicleId);
         </div>
       </section>
     </main>
+  );
+}
+
+export default function BookingPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-[#f6f8f7] p-8">
+          <p>Loading booking...</p>
+        </main>
+      }
+    >
+      <BookingContent />
+    </Suspense>
   );
 }

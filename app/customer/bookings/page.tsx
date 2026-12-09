@@ -16,6 +16,8 @@ export default async function MyBookingsPage() {
     },
     include: {
       vehicle: true,
+      demoPayment: { select: { status: true } },
+      assignedDriver: { select: { name: true } },
     },
     orderBy: {
       createdAt: "desc",
@@ -60,75 +62,137 @@ export default async function MyBookingsPage() {
           </div>
         ) : (
           <div className="space-y-5">
-            {bookings.map((booking) => (
-              <section
-                key={booking.id}
-                className="rounded-xl border bg-white p-6 shadow-sm"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-xl font-semibold text-gray-900">
-                      {booking.vehicle.name}
-                    </h2>
-                    <p className="mt-1 text-sm text-gray-500">
-                      Booking reference: #{booking.id}
+            {bookings.map((booking) => {
+              const statusLabel =
+                booking.status === "Confirmed"
+                  ? "Accepted"
+                  : booking.status === "Driver Completed"
+                    ? "Driver completed · awaiting Operations"
+                  : booking.status === "Pending" &&
+                      booking.demoPayment?.status === "PENDING"
+                    ? "Payment under review"
+                    : booking.status;
+              const isActiveStatus = [
+                "Confirmed",
+                "Driver Assigned",
+                "In Progress",
+                "Driver Completed",
+                "Completed",
+              ].includes(booking.status);
+
+              return (
+                <section
+                  key={booking.id}
+                  className="rounded-xl border bg-white p-6 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-xl font-semibold text-gray-900">
+                        {booking.vehicle.name}
+                      </h2>
+                      <p className="mt-1 text-sm text-gray-500">
+                        Booking reference: #{booking.id}
+                      </p>
+                    </div>
+
+                    <span className={`rounded-full px-3 py-1 text-sm font-medium ${
+                      isActiveStatus
+                        ? "bg-green-100 text-green-800"
+                        : booking.status === "Rejected"
+                          ? "bg-red-100 text-red-800"
+                          : "bg-yellow-100 text-yellow-800"
+                    }`}>
+                      {statusLabel}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <p className="text-sm text-gray-500">Rental type</p>
+                      <p className="font-medium">{booking.rentalType}</p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Rental mode</p>
+                      <p className="font-medium">{booking.rentalMode}</p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Pickup date</p>
+                      <p className="font-medium">
+                        {booking.pickupDate.toLocaleDateString()}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Return date</p>
+                      <p className="font-medium">
+                        {booking.returnDate.toLocaleDateString()}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Pickup location</p>
+                      <p className="font-medium">{booking.pickupLocation}</p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Drop-off location</p>
+                      <p className="font-medium">{booking.dropoffLocation}</p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Number of days</p>
+                      <p className="font-medium">{booking.numberOfDays}</p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Total amount</p>
+                      <p className="font-semibold text-gray-900">
+                        LKR {booking.totalAmount.toLocaleString("en-LK")}
+                      </p>
+                    </div>
+                    {booking.assignedDriver && (
+                      <div>
+                        <p className="text-sm text-gray-500">Assigned driver</p>
+                        <p className="font-medium">
+                          {booking.assignedDriver.name}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {booking.status === "Pending" && !booking.demoPayment && (
+                    <Link
+                      href={`/customer/payment/${booking.id}`}
+                      className="mt-5 inline-flex rounded-lg bg-[#172522] px-5 py-3 text-sm font-semibold text-white hover:bg-[#263b36]"
+                    >
+                      Continue to payment
+                    </Link>
+                  )}
+                  {booking.status === "Pending" &&
+                    booking.demoPayment?.status === "PENDING" && (
+                      <p className="mt-5 text-sm text-gray-600">
+                        Your demo payment is being reviewed by Operations.
+                      </p>
+                    )}
+                  {booking.status === "Rejected" && (
+                    <p className="mt-5 text-sm font-medium text-red-700">
+                      Operations could not accept this booking request.
                     </p>
-                  </div>
-
-                  <span className="rounded-full bg-yellow-100 px-3 py-1 text-sm font-medium text-yellow-800">
-                    {booking.status}
-                  </span>
-                </div>
-
-                <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <p className="text-sm text-gray-500">Rental type</p>
-                    <p className="font-medium">{booking.rentalType}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-sm text-gray-500">Rental mode</p>
-                    <p className="font-medium">{booking.rentalMode}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-sm text-gray-500">Pickup date</p>
-                    <p className="font-medium">
-                      {booking.pickupDate.toLocaleDateString()}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-sm text-gray-500">Return date</p>
-                    <p className="font-medium">
-                      {booking.returnDate.toLocaleDateString()}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-sm text-gray-500">Pickup location</p>
-                    <p className="font-medium">{booking.pickupLocation}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-sm text-gray-500">Drop-off location</p>
-                    <p className="font-medium">{booking.dropoffLocation}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-sm text-gray-500">Number of days</p>
-                    <p className="font-medium">{booking.numberOfDays}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-sm text-gray-500">Total amount</p>
-                    <p className="font-semibold text-gray-900">
-                      LKR {booking.totalAmount.toLocaleString("en-LK")}
-                    </p>
-                  </div>
-                </div>
-              </section>
-            ))}
+                  )}
+                  {booking.rentalType === "With Driver" &&
+                    booking.status !== "Rejected" && (
+                      <Link
+                        href="/customer/tracking"
+                        className="mt-5 inline-flex rounded-lg border border-[#172522] px-5 py-3 text-sm font-semibold text-[#172522] transition hover:bg-[#172522] hover:text-white"
+                      >
+                        Track this ride
+                      </Link>
+                    )}
+                </section>
+              );
+            })}
           </div>
         )}
       </div>
