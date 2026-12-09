@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import CancelBookingButton from "@/app/components/CancelBookingButton";
+import { canCustomerCancelBooking } from "@/lib/booking/cancellation";
 
 export default async function MyBookingsPage() {
   const session = await getSession();
@@ -72,6 +74,11 @@ export default async function MyBookingsPage() {
                       booking.demoPayment?.status === "PENDING"
                     ? "Payment under review"
                     : booking.status;
+              const canCancel = canCustomerCancelBooking(
+                booking.status,
+                booking.pickupDate,
+                booking.pickupTime,
+              );
               const isActiveStatus = [
                 "Confirmed",
                 "Driver Assigned",
@@ -98,7 +105,7 @@ export default async function MyBookingsPage() {
                     <span className={`rounded-full px-3 py-1 text-sm font-medium ${
                       isActiveStatus
                         ? "bg-green-100 text-green-800"
-                        : booking.status === "Rejected"
+                        : ["Rejected", "Cancelled"].includes(booking.status)
                           ? "bg-red-100 text-red-800"
                           : "bg-yellow-100 text-yellow-800"
                     }`}>
@@ -181,8 +188,14 @@ export default async function MyBookingsPage() {
                       Operations could not accept this booking request.
                     </p>
                   )}
+                  {booking.status === "Cancelled" && (
+                    <p className="mt-5 text-sm font-medium text-gray-600">
+                      This booking was cancelled. Demo payments are not refunded by this app.
+                    </p>
+                  )}
+                  {canCancel && <CancelBookingButton bookingId={booking.id} />}
                   {booking.rentalType === "With Driver" &&
-                    booking.status !== "Rejected" && (
+                    !["Rejected", "Cancelled"].includes(booking.status) && (
                       <Link
                         href="/customer/tracking"
                         className="mt-5 inline-flex rounded-lg border border-[#172522] px-5 py-3 text-sm font-semibold text-[#172522] transition hover:bg-[#172522] hover:text-white"

@@ -30,6 +30,7 @@ export default function LoginPage() {
         body: JSON.stringify({
           email,
           password,
+          portal: "CUSTOMER",
         }),
       });
 
@@ -41,10 +42,26 @@ export default function LoginPage() {
         return;
       }
 
-     setMessage("Login successful!");
+      const sessionResponse = await fetch("/api/auth/me");
+      const sessionData = await sessionResponse.json();
 
-     router.push("/customer");
-     router.refresh();
+      if (!sessionResponse.ok || !sessionData.session?.role) {
+        setIsError(true);
+        setMessage("Login successful, but unable to identify your account role.");
+        return;
+      }
+
+      const role = sessionData.session.role;
+
+      if (role !== "CUSTOMER") {
+        await fetch("/api/auth/logout", { method: "POST" });
+        setIsError(true);
+        setMessage("Access denied. This login is for customers only.");
+        return;
+      }
+
+      router.push("/customer");
+      router.refresh();
     } catch {
       setIsError(true);
       setMessage("Something went wrong. Please try again.");
@@ -158,6 +175,12 @@ export default function LoginPage() {
               </button>
             </form>
 
+            <p className="mt-4 text-right text-sm">
+              <Link href="/forgot-password" className="font-bold text-[#71370e] underline">
+                Forgot password?
+              </Link>
+            </p>
+
             {message && (
               <p
                 role={isError ? "alert" : "status"}
@@ -171,6 +194,26 @@ export default function LoginPage() {
               New to HR Cabs?{" "}
               <Link href="/register" className="font-bold text-[#71370e] underline decoration-[#d7a04a] underline-offset-4 transition hover:text-[#a35a1a]">
                 Create an account
+              </Link>
+            </p>
+
+            <p className="mt-4 text-center text-sm text-[#68756e]">
+              Operations Manager?{" "}
+              <Link
+                href="/operations/login"
+                className="font-bold text-[#71370e] underline decoration-[#d7a04a] underline-offset-4 transition hover:text-[#a35a1a]"
+              >
+                Staff sign in
+              </Link>
+            </p>
+
+            <p className="mt-4 text-center text-sm text-[#68756e]">
+              Driver?{" "}
+              <Link
+                href="/driver/login"
+                className="font-bold text-[#71370e] underline decoration-[#d7a04a] underline-offset-4 transition hover:text-[#a35a1a]"
+              >
+                Driver sign in
               </Link>
             </p>
 
