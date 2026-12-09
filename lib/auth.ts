@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/prisma";
 
 const sessionSecret = process.env.SESSION_SECRET;
 
@@ -13,6 +14,7 @@ type SessionUser = {
   id: number;
   email: string;
   role: string;
+  sessionVersion: number;
 };
 
 export async function createSession(user: SessionUser) {
@@ -20,6 +22,7 @@ export async function createSession(user: SessionUser) {
     userId: user.id,
     email: user.email,
     role: user.role,
+    sessionVersion: user.sessionVersion,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -46,17 +49,42 @@ export async function getSession() {
     return null;
   }
 
+  let payload;
   try {
-    const { payload } = await jwtVerify(token, secretKey);
-
-    return {
-      userId: Number(payload.userId),
-      email: String(payload.email),
-      role: String(payload.role),
-    };
+    ({ payload } = await jwtVerify(token, secretKey));
   } catch {
     return null;
   }
+
+  const userId = Number(payload.userId);
+  if (!Number.isInteger(userId) || userId <= 0) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      accountStatus: true,
+      sessionVersion: true,
+    },
+  });
+
+  if (
+    !user ||
+    user.accountStatus !== "ACTIVE" ||
+    (payload.sessionVersion ?? 0) !== user.sessionVersion
+  ) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+  };
 }
 
 export async function clearSession() {
